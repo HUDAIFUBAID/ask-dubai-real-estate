@@ -1,0 +1,11 @@
+# Generated database - rebuild with: python build_db.py
+data/*.db
+# Secrets - never upload
+.env
+
+# Virtual environment - too big, rebuilt from requirements.txt
+.venv/
+
+# Python's temporary files
+__pycache__/
+.ipynb_checkpoints/
