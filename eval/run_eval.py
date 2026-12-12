@@ -15,6 +15,7 @@ from google import genai
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from prompt import MODEL, make_prompt, clean_sql   # the same prompt the app uses
+from guardrails import run_query                    # the same safety check the app uses
 
 load_dotenv()
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
@@ -140,7 +141,7 @@ for q in questions.itertuples():
     ai_sql, status = "", ""
     try:
         ai_sql = ask_ai(q.question)
-        ai_df = pd.read_sql(ai_sql, conn)
+        ai_df = run_query(ai_sql)
         status = grade(expected_df, ai_df)
     except DailyLimitReached:
         daily_limit_hit = True
