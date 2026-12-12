@@ -115,7 +115,7 @@ with side:
     c1, c2 = st.columns(2)
     c1.metric("Home sales", f"{int(facts['sales']):,}")
     c2.metric("Areas", f"{int(facts['areas'])}")
-    c1.metric("Total value", f"AED {facts['total_aed'] / 1e9:,.0f}B")
+    c1.metric("Total value (AED)", f"{facts['total_aed'] / 1e9:,.0f}B")
     c2.metric("Off-plan", f"{facts['offplan_pct']:.0f}%")
 
     score = test_score()
