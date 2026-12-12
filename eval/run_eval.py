@@ -22,7 +22,7 @@ client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 DB_PATH = "data/dubai_sales.db"
 QUESTIONS_PATH = "eval/test_questions.csv"
 RESULTS_PATH = "eval/results.csv"
-PAUSE_SECONDS = 7          # between questions: stays under ~10 requests a minute
+PAUSE_SECONDS = 13         # between questions: free tier allows only 5 requests a minute
 RETRY_WAITS = [20, 40, 60] # seconds to wait before each retry when Google is busy
 
 
