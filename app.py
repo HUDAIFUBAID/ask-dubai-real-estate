@@ -7,12 +7,26 @@ import plotly.express as px
 import streamlit as st
 
 from ai import ask_for_sql, AILimitReached, AIBusy
+from build_db import build, DB_PATH
 from examples import EXAMPLES
 from guardrails import run_query
 from presenter import summarize, pick_chart, format_value, nice_name
 
 st.set_page_config(page_title="Ask Dubai Real Estate", page_icon="🏙️", layout="wide")
 TEAL = "#0F766E"
+
+
+# ---------- Make sure the database exists ----------
+# On Streamlit Cloud only the CSV is uploaded (the .db file is in .gitignore),
+# so the first visitor's start-up builds it. Takes about 10-20 seconds, once.
+@st.cache_resource(show_spinner="Preparing the database (first start only)...")
+def ensure_database():
+    if not os.path.exists(DB_PATH):
+        build()
+    return True
+
+
+ensure_database()
 
 
 # ---------- Cached helpers (run once, then remembered) ----------
