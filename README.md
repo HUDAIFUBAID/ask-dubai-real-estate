@@ -2,13 +2,13 @@
 
 **An AI analytics assistant that lets anyone ask questions about Dubai property in plain English and get accurate, SQL-backed answers.**
 
-> 🚧 Work in progress: core text-to-SQL engine working; web app, guardrails and evaluation coming next.
+**🚀 Live app: [ask-dubai-real-estate.streamlit.app](https://ask-dubai-real-estate.streamlit.app)**
 
 ## The problem
 Dubai's property market produces huge amounts of open transaction data, but most buyers, investors and agents can't write SQL. They wait for analysts or rely on fixed dashboards that only answer pre-planned questions.
 
 ## The solution
-Type a question → an LLM (Google Gemini) writes the SQL → Python runs it on 123,294 real 2026 sales → you get the answer.
+Type a question → an LLM (Google Gemini) writes the SQL → a safety check approves it → Python runs it on 123,294 real 2026 sales → you get the answer, a chart and the SQL.
 
 ```
 "Which 5 areas had the most sales?"
@@ -16,39 +16,60 @@ Type a question → an LLM (Google Gemini) writes the SQL → Python runs it on 
    → Madinat Al Mataar (12,875), Jumeirah Village Circle (8,907), ...
 ```
 
-## Results so far
-4 of 4 test questions answered correctly, checked against independently calculated answers:
+## How accurate is it?
+I wrote **30 test questions** (10 easy, 10 medium, 10 hard, including trick questions) with answers calculated independently, and an automatic grader (`eval/run_eval.py`).
 
-| Question | Result |
+| Difficulty | Baseline (no business rules) |
 |---|---|
-| Top 5 areas by sales | ✅ exact match |
-| Average villa price (column-name trap) | ✅ avoided the trap |
-| Off-plan vs ready sales | ✅ exact match (74% off-plan) |
-| Busiest month | ✅ January |
+| Easy | 10 / 10 |
+| Medium | 9 / 10 |
+| Hard | 6 / 10 |
+| **Total** | **25 / 30 (83%)** |
 
-**Finding:** a data-dictionary note in the prompt stopped the AI from filtering villas on the wrong column, which would have returned zero rows.
+**What the AI got wrong, and why:** its SQL was always valid; every miss came from missing business knowledge.
+- Said **December** had the fewest sales: the data ends on 7 December, so the month is incomplete.
+- Gave the **average** villa price when asked for the **typical** price (median).
+- Left out the **number** when naming the top area.
+- Ranked **"Unknown"** as if it were a room type.
+
+I added 4 general business rules to the prompt (`prompt.py`) to fix these. *Re-test score: in progress.*
+
+**Finding:** a data-dictionary note stopped the AI from filtering villas on the wrong column, which would have returned zero rows.
+
+## Safety
+AI-written SQL is never trusted blindly (`guardrails.py`, tested in `test_guardrails.py`):
+1. Only a single `SELECT` query is allowed: `DROP`, `DELETE`, `UPDATE`, stacked queries and similar are refused.
+2. The database is opened **read-only**, so nothing can be changed even if a query slipped through.
+3. Queries are stopped after 10 seconds and results capped at 1,000 rows.
 
 ## Data
-123,294 home sales registered with the Dubai Land Department, 1 Jan to 7 Dec 2026 (Dubai Pulse open data), cleaned in my [Dubai Real Estate Market Analysis](https://github.com/HUDAIFUBAID) project.
+123,294 home sales registered with the Dubai Land Department, 1 Jan to 7 Dec 2026 (Dubai Pulse open data), cleaned in my Dubai Real Estate Market Analysis project.
 
 ## Tech stack
-Python · SQLite · pandas · Google Gemini API · Streamlit (coming) · Plotly (coming)
+Python · SQLite · pandas · Google Gemini API · Streamlit · Plotly
 
 ## Run it locally
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-python build_db.py        # builds data/dubai_sales.db from the CSV
-python check_data.py      # data quality tests
-python ask.py             # ask a question
+python build_db.py          # builds data/dubai_sales.db from the CSV
+python check_data.py        # data quality tests
+python test_guardrails.py   # safety tests
+streamlit run app.py        # the web app
 ```
 Needs a free Gemini API key in a `.env` file: `GEMINI_API_KEY=your-key`
 
 ## Project structure
 | File | Purpose |
 |---|---|
+| `app.py` | Streamlit web app |
+| `prompt.py` | Data dictionary, business rules and the AI prompt |
+| `ai.py` | Calls Gemini; handles quota and busy errors |
+| `guardrails.py` | Safety check + read-only query runner |
+| `presenter.py` | Answer sentence, number formatting, chart choice |
+| `examples.py` | Example questions with checked SQL (work without AI quota) |
 | `build_db.py` | Builds the SQLite database from the clean CSV |
-| `check_data.py` | Data quality tests (row count, duplicates, missing values) |
-| `ask.py` | Question → AI-written SQL → answer |
+| `check_data.py` | Data quality tests |
+| `eval/` | 30 test questions, grader and results |
 | `experiments/` | First API connection tests |
