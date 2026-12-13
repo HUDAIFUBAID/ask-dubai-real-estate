@@ -144,7 +144,8 @@ def save_progress():
     """Save what we have so far; questions not reached yet are marked NOT RUN.
     Called after every question, so stopping the test never loses answers."""
     done = {r["id"] for r in results}
-    rest = [{"id": q.id, "difficulty": q.difficulty, "category": q.category,
+    rest = [old[q.id] if q.id in old else   # earlier answers are kept
+            {"id": q.id, "difficulty": q.difficulty, "category": q.category,
              "question": q.question, "status": "NOT RUN (stopped)", "ai_sql": "",
              "expected_sql": q.expected_sql, "model": MODEL}
             for q in questions.itertuples() if q.id not in done]
