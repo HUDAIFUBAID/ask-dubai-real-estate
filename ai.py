@@ -2,6 +2,7 @@
 
 import os
 from google import genai
+from google.genai import types
 from prompt import MODEL, make_prompt, clean_sql   # prompt.py also loads .env
 
 
@@ -22,13 +23,15 @@ def ask_for_sql(question, failed_sql=None, error=None):
                    f"failed with this error: {error}\n"
                    "Write a corrected query.\n")
     try:
-        client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+        client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"),
+                              http_options=types.HttpOptions(timeout=60_000))  # give up after 60 s
         response = client.models.generate_content(model=MODEL, contents=prompt)
     except Exception as err:
         code = getattr(err, "code", None)
         if code == 429:
             raise AILimitReached() from err
-        if code in (500, 503):
+        timed_out = "timeout" in type(err).__name__.lower() or "timed out" in str(err).lower()
+        if code in (500, 503, 504) or timed_out:
             raise AIBusy() from err
         raise
     return clean_sql(response.text)

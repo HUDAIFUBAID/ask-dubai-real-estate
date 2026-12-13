@@ -37,9 +37,10 @@ RULES = """
 Rules:
 1. Always return the number that answers the question next to any name
    (for "which area/month..." also return its count, average or % change).
-2. The data ends on 7 December 2026, so December (month 12) and Q4 are
-   incomplete. When comparing months or quarters, leave out December
-   (month < 12) unless the question asks about December or Q4.
+2. The data ends on 7 December 2026, so December (month 12) has only one
+   week of sales. Leave out December (month < 12) ONLY when the question asks
+   you to pick or rank months (which month had the most/fewest/highest/lowest).
+   For totals, counts or lists per month or quarter, include all the data.
 3. "Typical" or "median" means the MEDIAN, not the average. SQLite has no
    MEDIAN function, so use this pattern (add the same WHERE in all 3 places):
      SELECT AVG(price_aed) AS median_price FROM (

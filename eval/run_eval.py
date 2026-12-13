@@ -4,6 +4,9 @@
 #   python eval/run_eval.py               -> runs all 30 questions
 #   python eval/run_eval.py --only-errors -> re-runs only the questions that
 #                                            had an ERROR last time (saves quota)
+#   python eval/run_eval.py --holdout     -> runs the 8 hold-out questions the
+#                                            prompt rules were NOT written from
+#   (the two can be combined: --holdout --only-errors)
 
 import os
 import sys
@@ -12,16 +15,24 @@ import sqlite3
 import pandas as pd
 from dotenv import load_dotenv
 from google import genai
+from google.genai import types
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from prompt import MODEL, make_prompt, clean_sql   # the same prompt the app uses
 from guardrails import run_query                    # the same safety check the app uses
 
 load_dotenv()
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+# timeout: if Google has not answered after 90 seconds, give up on that try
+# (otherwise one stuck request can freeze the whole test)
+client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"),
+                      http_options=types.HttpOptions(timeout=90_000))
 DB_PATH = "data/dubai_sales.db"
-QUESTIONS_PATH = "eval/test_questions.csv"
-RESULTS_PATH = "eval/results.csv"
+if "--holdout" in sys.argv:
+    QUESTIONS_PATH = "eval/holdout_questions.csv"
+    RESULTS_PATH = "eval/holdout_results.csv"
+else:
+    QUESTIONS_PATH = "eval/test_questions.csv"
+    RESULTS_PATH = "eval/results.csv"
 PAUSE_SECONDS = 13         # between questions: free tier allows only 5 requests a minute
 RETRY_WAITS = [20, 40, 60] # seconds to wait before each retry when Google is busy
 
@@ -42,13 +53,14 @@ def ask_ai(question):
             return clean_sql(response.text)
         except Exception as error:
             code = getattr(error, "code", None)
+            timed_out = "timeout" in type(error).__name__.lower() or "timed out" in str(error).lower()
             if code == 404:
                 print(f"\nSTOP: Google says the model '{MODEL}' is not available to you.")
                 print("Change MODEL in prompt.py to one from: python experiments/list_models.py")
                 sys.exit(1)
             if code == 429 and "PerDay" in str(error):
                 raise DailyLimitReached(str(error)) from error
-            if code in (429, 500, 503) and attempt < len(RETRY_WAITS):
+            if (code in (429, 500, 503, 504) or timed_out) and attempt < len(RETRY_WAITS):
                 continue
             raise
 
@@ -127,32 +139,50 @@ conn = sqlite3.connect(DB_PATH)
 results = []
 daily_limit_hit = False
 
-for q in questions.itertuples():
-    if q.id in old:
-        results.append(old[q.id])
-        continue
-    if daily_limit_hit:
+
+def save_progress():
+    """Save what we have so far; questions not reached yet are marked NOT RUN.
+    Called after every question, so stopping the test never loses answers."""
+    done = {r["id"] for r in results}
+    rest = [{"id": q.id, "difficulty": q.difficulty, "category": q.category,
+             "question": q.question, "status": "NOT RUN (stopped)", "ai_sql": "",
+             "expected_sql": q.expected_sql, "model": MODEL}
+            for q in questions.itertuples() if q.id not in done]
+    pd.DataFrame(results + rest).sort_values("id").to_csv(RESULTS_PATH, index=False)
+
+
+try:
+    for q in questions.itertuples():
+        if q.id in old:
+            results.append(old[q.id])
+            continue
+        if daily_limit_hit:
+            results.append({"id": q.id, "difficulty": q.difficulty, "category": q.category,
+                            "question": q.question, "status": "NOT RUN (daily limit)",
+                            "ai_sql": "", "expected_sql": q.expected_sql, "model": MODEL})
+            continue
+        print(f"[{q.id}] {q.question}")
+        expected_df = pd.read_sql(q.expected_sql, conn)
+        ai_sql, status = "", ""
+        try:
+            ai_sql = ask_ai(q.question)
+            ai_df = run_query(ai_sql)
+            status = grade(expected_df, ai_df)
+        except DailyLimitReached:
+            daily_limit_hit = True
+            status = "NOT RUN (daily limit)"
+        except Exception as error:
+            status = "ERROR: " + str(error)[:300]
+        print("   ", status)
         results.append({"id": q.id, "difficulty": q.difficulty, "category": q.category,
-                        "question": q.question, "status": "NOT RUN (daily limit)",
-                        "ai_sql": "", "expected_sql": q.expected_sql, "model": MODEL})
-        continue
-    print(f"[{q.id}/{len(questions)}] {q.question}")
-    expected_df = pd.read_sql(q.expected_sql, conn)
-    ai_sql, status = "", ""
-    try:
-        ai_sql = ask_ai(q.question)
-        ai_df = run_query(ai_sql)
-        status = grade(expected_df, ai_df)
-    except DailyLimitReached:
-        daily_limit_hit = True
-        status = "NOT RUN (daily limit)"
-    except Exception as error:
-        status = "ERROR: " + str(error)[:300]
-    print("   ", status)
-    results.append({"id": q.id, "difficulty": q.difficulty, "category": q.category,
-                    "question": q.question, "status": status, "ai_sql": ai_sql,
-                    "expected_sql": q.expected_sql, "model": MODEL})
-    time.sleep(PAUSE_SECONDS)
+                        "question": q.question, "status": status, "ai_sql": ai_sql,
+                        "expected_sql": q.expected_sql, "model": MODEL})
+        save_progress()
+        time.sleep(PAUSE_SECONDS)
+except KeyboardInterrupt:
+    save_progress()
+    print("\nStopped with Ctrl+C. Answers so far are saved; finish later with --only-errors.")
+    sys.exit(0)
 
 conn.close()
 results = pd.DataFrame(results)
