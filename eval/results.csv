@@ -8,24 +8,64 @@ id,difficulty,category,question,status,ai_sql,expected_sql,model
 7,easy,filter,How many ready (not off-plan) sales were there?,PASS,SELECT COUNT(*) FROM sales WHERE offplan_ready = 'Ready',SELECT COUNT(*) AS ready_sales FROM sales WHERE offplan_ready = 'Ready',gemini-3.5-flash
 8,easy,avg,What is the average price per sqft across all sales?,PASS,SELECT AVG(price_per_sqft) AS avg_price_per_sqft FROM sales;,SELECT AVG(price_per_sqft) AS avg_price_per_sqft FROM sales,gemini-3.5-flash
 9,easy,distinct,How many different areas are in the data?,PASS,SELECT COUNT(DISTINCT area) AS total_areas FROM sales;,SELECT COUNT(DISTINCT area) AS areas FROM sales,gemini-3.5-flash
-10,easy,filter,How many sales happened in Q2?,"ERROR: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",,SELECT COUNT(*) AS sales FROM sales WHERE quarter = 'Q2',gemini-3.5-flash
+10,easy,filter,How many sales happened in Q2?,PASS,SELECT COUNT(*) FROM sales WHERE quarter = 'Q2',SELECT COUNT(*) AS sales FROM sales WHERE quarter = 'Q2',gemini-3.5-flash
 11,medium,group-top,Which 5 areas had the most sales?,PASS,(not saved: run on 13 Dec was stopped while stuck on question 17; PASS shown in the terminal),"SELECT area, COUNT(*) AS sales FROM sales GROUP BY area ORDER BY sales DESC LIMIT 5",gemini-3.5-flash
 12,medium,multi-filter,What is the average price of a 2-bedroom flat in Jumeirah Village Circle?,PASS,(not saved: run on 13 Dec was stopped while stuck on question 17; PASS shown in the terminal),SELECT AVG(price_aed) AS avg_price FROM sales WHERE area = 'Jumeirah Village Circle' AND rooms = '2 B/R' AND property_sub_type = 'Flat',gemini-3.5-flash
-13,medium,group,How many sales were there in each month?,NOT RUN (daily limit),,"SELECT month_name, COUNT(*) AS sales FROM sales GROUP BY month, month_name ORDER BY month",gemini-3.5-flash
+13,medium,group,How many sales were there in each month?,PASS,"SELECT month_name, COUNT(*) AS sale_count
+FROM sales
+GROUP BY month, month_name
+ORDER BY month","SELECT month_name, COUNT(*) AS sales FROM sales GROUP BY month, month_name ORDER BY month",gemini-3.5-flash
 14,medium,group-having,"Among areas with at least 100 sales, which has the highest average price per sqft?",PASS,(not saved: run on 13 Dec was stopped while stuck on question 17; PASS shown in the terminal),"SELECT area, AVG(price_per_sqft) AS avg_ppsf FROM sales GROUP BY area HAVING COUNT(*) >= 100 ORDER BY avg_ppsf DESC LIMIT 1",gemini-3.5-flash
 15,medium,percent,What percentage of sales were off-plan?,PASS,(not saved: run on 13 Dec was stopped while stuck on question 17; PASS shown in the terminal),"SELECT ROUND(100.0 * SUM(offplan_ready = 'Off-Plan') / COUNT(*), 1) AS pct_offplan FROM sales",gemini-3.5-flash
 16,medium,compare,What is the average price per sqft for off-plan vs ready homes?,PASS,(not saved: run on 13 Dec was stopped while stuck on question 17; PASS shown in the terminal),"SELECT offplan_ready, AVG(price_per_sqft) AS avg_ppsf FROM sales GROUP BY offplan_ready",gemini-3.5-flash
-17,medium,group-top,Which 3 projects had the most sales?,NOT RUN (daily limit),,"SELECT project, COUNT(*) AS sales FROM sales WHERE project IS NOT NULL GROUP BY project ORDER BY sales DESC LIMIT 3",gemini-3.5-flash
-18,medium,multi-filter,What is the average size in sqft of a 1-bedroom flat?,NOT RUN (daily limit),,SELECT AVG(size_sqft) AS avg_sqft FROM sales WHERE rooms = '1 B/R' AND property_sub_type = 'Flat',gemini-3.5-flash
-19,medium,filter,How many homes sold for more than AED 10 million?,NOT RUN (daily limit),,SELECT COUNT(*) AS sales FROM sales WHERE price_aed > 10000000,gemini-3.5-flash
-20,medium,group,What was the total sales value in each quarter?,NOT RUN (daily limit),,"SELECT quarter, SUM(price_aed) AS total_aed FROM sales GROUP BY quarter ORDER BY quarter",gemini-3.5-flash
-21,hard,trap-incomplete,Which month had the fewest sales?,NOT RUN (daily limit),,"SELECT month_name, COUNT(*) AS sales FROM sales WHERE month < 12 GROUP BY month, month_name ORDER BY sales ASC LIMIT 1",gemini-3.5-flash
-22,hard,median,What is the median sale price?,NOT RUN (daily limit),,SELECT AVG(price_aed) AS median_price FROM ( SELECT price_aed FROM sales ORDER BY price_aed LIMIT 2 - (SELECT COUNT(*) FROM sales ) % 2 OFFSET (SELECT (COUNT(*) - 1) / 2 FROM sales )),gemini-3.5-flash
-23,hard,trap-median,What is the typical price of a villa?,NOT RUN (daily limit),,SELECT AVG(price_aed) AS median_price FROM ( SELECT price_aed FROM sales WHERE property_sub_type = 'Villa' ORDER BY price_aed LIMIT 2 - (SELECT COUNT(*) FROM sales WHERE property_sub_type = 'Villa') % 2 OFFSET (SELECT (COUNT(*) - 1) / 2 FROM sales WHERE property_sub_type = 'Villa')),gemini-3.5-flash
-24,hard,change,By how many sales did February differ from January?,NOT RUN (daily limit),,SELECT SUM(month = 2) - SUM(month = 1) AS change FROM sales,gemini-3.5-flash
-25,hard,group-having,Which 5 areas with at least 500 sales have the lowest average price per sqft?,NOT RUN (daily limit),,"SELECT area, AVG(price_per_sqft) AS avg_ppsf FROM sales GROUP BY area HAVING COUNT(*) >= 500 ORDER BY avg_ppsf ASC LIMIT 5",gemini-3.5-flash
-26,hard,rank,"Rank the room types by average price per sqft, highest first.",NOT RUN (daily limit),,"SELECT rooms, AVG(price_per_sqft) AS avg_ppsf FROM sales WHERE rooms <> 'Unknown' GROUP BY rooms ORDER BY avg_ppsf DESC",gemini-3.5-flash
-27,hard,percent,What percentage of studios sold for AED 1 million or less?,NOT RUN (daily limit),,"SELECT ROUND(100.0 * SUM(price_aed <= 1000000) / COUNT(*), 1) AS pct FROM sales WHERE rooms = 'Studio'",gemini-3.5-flash
-28,hard,nulls,How many sales were of homes with a nearest metro station listed?,NOT RUN (daily limit),,SELECT COUNT(nearest_metro) AS sales FROM sales WHERE nearest_metro IS NOT NULL AND nearest_metro <> '',gemini-3.5-flash
+17,medium,group-top,Which 3 projects had the most sales?,PASS,"SELECT project, COUNT(*) AS sales_count
+FROM sales
+WHERE project IS NOT NULL AND project != ''
+GROUP BY project
+ORDER BY sales_count DESC
+LIMIT 3","SELECT project, COUNT(*) AS sales FROM sales WHERE project IS NOT NULL GROUP BY project ORDER BY sales DESC LIMIT 3",gemini-3.5-flash
+18,medium,multi-filter,What is the average size in sqft of a 1-bedroom flat?,PASS,"SELECT AVG(size_sqft) AS avg_size_sqft
+FROM sales
+WHERE property_sub_type = 'Flat' AND rooms = '1 B/R';",SELECT AVG(size_sqft) AS avg_sqft FROM sales WHERE rooms = '1 B/R' AND property_sub_type = 'Flat',gemini-3.5-flash
+19,medium,filter,How many homes sold for more than AED 10 million?,PASS,SELECT COUNT(*) FROM sales WHERE price_aed > 10000000;,SELECT COUNT(*) AS sales FROM sales WHERE price_aed > 10000000,gemini-3.5-flash
+20,medium,group,What was the total sales value in each quarter?,PASS,"SELECT quarter, SUM(price_aed) AS total_sales_value
+FROM sales
+GROUP BY quarter
+ORDER BY quarter;","SELECT quarter, SUM(price_aed) AS total_aed FROM sales GROUP BY quarter ORDER BY quarter",gemini-3.5-flash
+21,hard,trap-incomplete,Which month had the fewest sales?,PASS,"SELECT month_name, COUNT(*) AS total_sales
+FROM sales
+WHERE month < 12
+GROUP BY month_name
+ORDER BY total_sales ASC
+LIMIT 1;","SELECT month_name, COUNT(*) AS sales FROM sales WHERE month < 12 GROUP BY month, month_name ORDER BY sales ASC LIMIT 1",gemini-3.5-flash
+22,hard,median,What is the median sale price?,PASS,"SELECT AVG(price_aed) AS median_price FROM (
+  SELECT price_aed FROM sales ORDER BY price_aed
+  LIMIT 2 - (SELECT COUNT(*) FROM sales) % 2
+  OFFSET (SELECT (COUNT(*) - 1) / 2 FROM sales)
+)",SELECT AVG(price_aed) AS median_price FROM ( SELECT price_aed FROM sales ORDER BY price_aed LIMIT 2 - (SELECT COUNT(*) FROM sales ) % 2 OFFSET (SELECT (COUNT(*) - 1) / 2 FROM sales )),gemini-3.5-flash
+23,hard,trap-median,What is the typical price of a villa?,PASS,"SELECT AVG(price_aed) AS median_price FROM (
+  SELECT price_aed FROM sales WHERE property_sub_type = 'Villa' ORDER BY price_aed
+  LIMIT 2 - (SELECT COUNT(*) FROM sales WHERE property_sub_type = 'Villa') % 2
+  OFFSET (SELECT (COUNT(*) - 1) / 2 FROM sales WHERE property_sub_type = 'Villa'))",SELECT AVG(price_aed) AS median_price FROM ( SELECT price_aed FROM sales WHERE property_sub_type = 'Villa' ORDER BY price_aed LIMIT 2 - (SELECT COUNT(*) FROM sales WHERE property_sub_type = 'Villa') % 2 OFFSET (SELECT (COUNT(*) - 1) / 2 FROM sales WHERE property_sub_type = 'Villa')),gemini-3.5-flash
+24,hard,change,By how many sales did February differ from January?,PASS,"SELECT
+  COUNT(CASE WHEN month = 2 THEN 1 END) AS feb_sales,
+  COUNT(CASE WHEN month = 1 THEN 1 END) AS jan_sales,
+  ABS(COUNT(CASE WHEN month = 2 THEN 1 END) - COUNT(CASE WHEN month = 1 THEN 1 END)) AS sales_difference
+FROM sales",SELECT ABS(SUM(month = 2) - SUM(month = 1)) AS difference FROM sales,gemini-3.5-flash
+25,hard,group-having,Which 5 areas with at least 500 sales have the lowest average price per sqft?,PASS,"SELECT area, AVG(price_per_sqft) AS avg_price_per_sqft
+FROM sales
+GROUP BY area
+HAVING COUNT(*) >= 500
+ORDER BY avg_price_per_sqft ASC
+LIMIT 5;","SELECT area, AVG(price_per_sqft) AS avg_ppsf FROM sales GROUP BY area HAVING COUNT(*) >= 500 ORDER BY avg_ppsf ASC LIMIT 5",gemini-3.5-flash
+26,hard,rank,"Rank the room types by average price per sqft, highest first.",PASS,"SELECT rooms, AVG(price_per_sqft) AS avg_price_per_sqft
+FROM sales
+WHERE rooms != 'Unknown'
+GROUP BY rooms
+ORDER BY avg_price_per_sqft DESC;","SELECT rooms, AVG(price_per_sqft) AS avg_ppsf FROM sales WHERE rooms <> 'Unknown' GROUP BY rooms ORDER BY avg_ppsf DESC",gemini-3.5-flash
+27,hard,percent,What percentage of studios sold for AED 1 million or less?,PASS,"SELECT 100.0 * COUNT(CASE WHEN price_aed <= 1000000 THEN 1 END) / COUNT(*) AS studio_pct_1m_or_less
+FROM sales
+WHERE rooms = 'Studio';","SELECT ROUND(100.0 * SUM(price_aed <= 1000000) / COUNT(*), 1) AS pct FROM sales WHERE rooms = 'Studio'",gemini-3.5-flash
+28,hard,nulls,How many sales were of homes with a nearest metro station listed?,PASS,SELECT COUNT(*) FROM sales WHERE nearest_metro IS NOT NULL AND nearest_metro != '';,SELECT COUNT(nearest_metro) AS sales FROM sales WHERE nearest_metro IS NOT NULL AND nearest_metro <> '',gemini-3.5-flash
 29,hard,compare,What is the average price of a 3-bedroom villa compared with a 3-bedroom flat?,NOT RUN (daily limit),,"SELECT property_sub_type, AVG(price_aed) AS avg_price FROM sales WHERE rooms = '3 B/R' GROUP BY property_sub_type",gemini-3.5-flash
 30,hard,growth,Which area with at least 100 sales in both Q1 and Q3 had the biggest rise in average price per sqft from Q1 to Q3?,NOT RUN (daily limit),,"WITH q AS (SELECT area, quarter, AVG(price_per_sqft) AS ppsf, COUNT(*) AS n FROM sales WHERE quarter IN ('Q1','Q3') GROUP BY area, quarter) SELECT a.area, ROUND(100.0 * (b.ppsf - a.ppsf) / a.ppsf, 1) AS pct_change FROM q a JOIN q b ON a.area = b.area AND a.quarter = 'Q1' AND b.quarter = 'Q3' WHERE a.n >= 100 AND b.n >= 100 ORDER BY pct_change DESC LIMIT 1",gemini-3.5-flash
