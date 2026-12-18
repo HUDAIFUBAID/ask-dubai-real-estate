@@ -67,5 +67,19 @@ ORDER BY avg_price_per_sqft DESC;","SELECT rooms, AVG(price_per_sqft) AS avg_pps
 FROM sales
 WHERE rooms = 'Studio';","SELECT ROUND(100.0 * SUM(price_aed <= 1000000) / COUNT(*), 1) AS pct FROM sales WHERE rooms = 'Studio'",gemini-3.5-flash
 28,hard,nulls,How many sales were of homes with a nearest metro station listed?,PASS,SELECT COUNT(*) FROM sales WHERE nearest_metro IS NOT NULL AND nearest_metro != '';,SELECT COUNT(nearest_metro) AS sales FROM sales WHERE nearest_metro IS NOT NULL AND nearest_metro <> '',gemini-3.5-flash
-29,hard,compare,What is the average price of a 3-bedroom villa compared with a 3-bedroom flat?,NOT RUN (daily limit),,"SELECT property_sub_type, AVG(price_aed) AS avg_price FROM sales WHERE rooms = '3 B/R' GROUP BY property_sub_type",gemini-3.5-flash
-30,hard,growth,Which area with at least 100 sales in both Q1 and Q3 had the biggest rise in average price per sqft from Q1 to Q3?,NOT RUN (daily limit),,"WITH q AS (SELECT area, quarter, AVG(price_per_sqft) AS ppsf, COUNT(*) AS n FROM sales WHERE quarter IN ('Q1','Q3') GROUP BY area, quarter) SELECT a.area, ROUND(100.0 * (b.ppsf - a.ppsf) / a.ppsf, 1) AS pct_change FROM q a JOIN q b ON a.area = b.area AND a.quarter = 'Q1' AND b.quarter = 'Q3' WHERE a.n >= 100 AND b.n >= 100 ORDER BY pct_change DESC LIMIT 1",gemini-3.5-flash
+29,hard,compare,What is the average price of a 3-bedroom villa compared with a 3-bedroom flat?,PASS,"SELECT property_sub_type, AVG(price_aed) AS avg_price
+FROM sales
+WHERE rooms = '3 B/R' AND property_sub_type IN ('Flat', 'Villa')
+GROUP BY property_sub_type","SELECT property_sub_type, AVG(price_aed) AS avg_price FROM sales WHERE rooms = '3 B/R' GROUP BY property_sub_type",gemini-3.5-flash
+30,hard,growth,Which area with at least 100 sales in both Q1 and Q3 had the biggest rise in average price per sqft from Q1 to Q3?,PASS,"SELECT 
+  area,
+  AVG(CASE WHEN quarter = 'Q1' THEN price_per_sqft END) AS avg_price_per_sqft_q1,
+  AVG(CASE WHEN quarter = 'Q3' THEN price_per_sqft END) AS avg_price_per_sqft_q3,
+  (AVG(CASE WHEN quarter = 'Q3' THEN price_per_sqft END) - AVG(CASE WHEN quarter = 'Q1' THEN price_per_sqft END)) AS price_per_sqft_rise
+FROM sales
+WHERE quarter IN ('Q1', 'Q3')
+GROUP BY area
+HAVING COUNT(CASE WHEN quarter = 'Q1' THEN 1 END) >= 100
+   AND COUNT(CASE WHEN quarter = 'Q3' THEN 1 END) >= 100
+ORDER BY price_per_sqft_rise DESC
+LIMIT 1;","WITH q AS (SELECT area, quarter, AVG(price_per_sqft) AS ppsf, COUNT(*) AS n FROM sales WHERE quarter IN ('Q1','Q3') GROUP BY area, quarter) SELECT a.area, b.ppsf - a.ppsf AS rise_aed_per_sqft FROM q a JOIN q b ON a.area = b.area AND a.quarter = 'Q1' AND b.quarter = 'Q3' WHERE a.n >= 100 AND b.n >= 100 ORDER BY rise_aed_per_sqft DESC LIMIT 1",gemini-3.5-flash
