@@ -45,11 +45,17 @@ def summarize(df):
         column = df.columns[0]
         return f"**{nice_name(column)}: {format_value(df.iloc[0, 0], column)}**"
     if texts and numbers:
-        first = df.iloc[0]
         name, value_col = texts[0], numbers[-1]
-        return (f"First result: **{first[name]}** with "
-                f"**{format_value(first[value_col], value_col)}** ({nice_name(value_col).lower()}). "
-                f"{len(df)} rows in total.")
+        label = nice_name(value_col).lower()
+        if len(df) == 1:                                   # one answer, e.g. a month
+            first = df.iloc[0]
+            return f"**{first[name]}**: **{format_value(first[value_col], value_col)}** ({label})"
+        if set(df[name].astype(str)) <= set(MONTHS):       # a monthly series
+            return (f"{len(df)} months shown, from {df[name].iloc[0]} to {df[name].iloc[-1]}. "
+                    f"See the chart for the trend.")
+        first = df.iloc[0]
+        return (f"Top result: **{first[name]}** with **{format_value(first[value_col], value_col)}** "
+                f"({label}). {len(df)} rows in total.")
     return f"{len(df)} rows found."
 
 
