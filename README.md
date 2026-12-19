@@ -17,22 +17,28 @@ Type a question → an LLM (Google Gemini) writes the SQL → a safety check app
 ```
 
 ## How accurate is it?
-I wrote **30 test questions** (10 easy, 10 medium, 10 hard, including trick questions) with answers calculated independently, and an automatic grader (`eval/run_eval.py`).
+I wrote **30 test questions** (10 easy, 10 medium, 10 hard, including trick questions) with answers calculated independently without AI, and an automatic grader (`eval/run_eval.py`).
 
-| Difficulty | Baseline (no business rules) |
-|---|---|
-| Easy | 10 / 10 |
-| Medium | 9 / 10 |
-| Hard | 6 / 10 |
-| **Total** | **25 / 30 (83%)** |
+| Difficulty | Before business rules | After business rules |
+|---|---|---|
+| Easy | 10 / 10 | 10 / 10 |
+| Medium | 9 / 10 | 10 / 10 |
+| Hard | 6 / 10 | 10 / 10 |
+| **Total** | **25 / 30 (83%)** | **30 / 30 (100%)** |
 
-**What the AI got wrong, and why:** its SQL was always valid; every miss came from missing business knowledge.
+**Hold-out test:** 8 new questions the rules were *not* written from (`eval/holdout_questions.csv`): **8 / 8 correct**, so the rules work beyond the original test set.
+
+**What the AI got wrong at first, and why:** its SQL was always valid; every miss came from missing business knowledge.
 - Said **December** had the fewest sales: the data ends on 7 December, so the month is incomplete.
 - Gave the **average** villa price when asked for the **typical** price (median).
 - Left out the **number** when naming the top area.
 - Ranked **"Unknown"** as if it were a room type.
 
-I added 4 general business rules to the prompt (`prompt.py`) to fix these. *Re-test score: in progress.*
+**The fix:** 4 general business rules in the prompt (`prompt.py`), not answers to specific questions.
+
+**What testing also caught:**
+- **A regression:** the first version of the December rule was too broad and broke a question that used to pass (quarterly totals). I narrowed the rule and re-tested.
+- **3 mistakes in my own answer key** (a wrong extra column, a sign, and an ambiguous "biggest rise"). In each case the AI was right; I fixed the key and re-graded the saved answer.
 
 **Finding:** a data-dictionary note stopped the AI from filtering villas on the wrong column, which would have returned zero rows.
 
@@ -71,5 +77,5 @@ Needs a free Gemini API key in a `.env` file: `GEMINI_API_KEY=your-key`
 | `examples.py` | Example questions with checked SQL (work without AI quota) |
 | `build_db.py` | Builds the SQLite database from the clean CSV |
 | `check_data.py` | Data quality tests |
-| `eval/` | 30 test questions, grader and results |
+| `eval/` | 30 test questions, 8 hold-out questions, grader and results |
 | `experiments/` | First API connection tests |

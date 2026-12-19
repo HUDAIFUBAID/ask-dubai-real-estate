@@ -34,4 +34,6 @@ FROM sales
 GROUP BY area
 ORDER BY total_sales_value DESC
 LIMIT 3;","SELECT area, SUM(price_aed) AS total_aed FROM sales GROUP BY area ORDER BY total_aed DESC LIMIT 3",gemini-3.5-flash
-108,medium,percent,What percentage of sales in Jumeirah Village Circle were off-plan?,"ERROR: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",,"SELECT ROUND(100.0 * SUM(offplan_ready = 'Off-Plan') / COUNT(*), 1) AS pct_offplan FROM sales WHERE area = 'Jumeirah Village Circle'",gemini-3.5-flash
+108,medium,percent,What percentage of sales in Jumeirah Village Circle were off-plan?,PASS,"SELECT 100.0 * COUNT(CASE WHEN offplan_ready = 'Off-Plan' THEN 1 END) / COUNT(*) AS offplan_percentage
+FROM sales
+WHERE area = 'Jumeirah Village Circle'","SELECT ROUND(100.0 * SUM(offplan_ready = 'Off-Plan') / COUNT(*), 1) AS pct_offplan FROM sales WHERE area = 'Jumeirah Village Circle'",gemini-3.5-flash
